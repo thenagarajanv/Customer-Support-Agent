@@ -78,6 +78,21 @@ uvicorn app.main:app --reload
 
 Open `http://127.0.0.1:8000/docs` for the interactive API reference. The application creates missing tables at startup for this demo. Use a migration tool such as Alembic before evolving a production database schema.
 
+## React support chat
+
+The React interface streams model text, tool calls, tool results, and ticket approval requests from the LangGraph support agent. The agent can search policy documents through the configured Bedrock Knowledge Base or the local Chroma fallback.
+
+Start the API in one terminal, then start the React development server from another:
+
+```powershell
+uvicorn app.main:app --reload
+cd frontend
+npm.cmd install
+npm.cmd run dev
+```
+
+Open the local URL printed by Vite. The frontend connects to `http://127.0.0.1:8000` by default. Set `VITE_API_URL` in `frontend/.env.local` to use another API URL, and include the frontend origin in `FRONTEND_ORIGINS` in the backend `.env`. Ticket creation pauses the stream and presents approval controls in the chat.
+
 ## Voice support with ElevenLabs and Twilio
 
 The telephony integration keeps the phone number and call control in Twilio. Each signed inbound call is registered with the configured ElevenLabs Conversational AI agent, and the returned TwiML connects the call to that agent. The outbound API starts a Twilio call and uses the same registration flow when the call is answered.
@@ -182,6 +197,7 @@ If a real credential has ever been committed, rotate it and remove it from Git h
 agent/          LangGraph support workflow and local demo
 api/            FastAPI CRUD routes
 app/            FastAPI application entry point
+frontend/       React chat interface with live agent and tool activity
 database/       SQLAlchemy models, schemas, and connection setup
 knowledge_base/ Policy documents and vector retrieval
 mcp_server.py   Local MCP tools for support data and approved ticket creation

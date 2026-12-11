@@ -20,6 +20,7 @@ from tools.tools import (
     check_order_status,
     check_payment_status,
     check_existing_tickets,
+    search_knowledge_base,
     create_support_ticket
 )
 
@@ -27,6 +28,7 @@ tools = [
     check_order_status,
     check_payment_status,
     check_existing_tickets,
+    search_knowledge_base,
     create_support_ticket
 ]
 
@@ -38,10 +40,14 @@ llm = ChatBedrockConverse(
 
 llm_with_tool = llm.bind_tools(tools)
 
-def call_model(state: MessagesState):
+async def call_model(state: MessagesState):
     started_at = perf_counter()
     try:
-        response = llm_with_tool.invoke(state["messages"])
+        response = None
+        async for chunk in llm_with_tool.astream(state["messages"]):
+            response = chunk if response is None else response + chunk
+        if response is None:
+            raise RuntimeError("Bedrock returned an empty response stream")
     except Exception:
         logger.exception(
             "bedrock_chat_failed duration_ms=%.1f",

@@ -16,6 +16,7 @@ chroma_db/
 htmlcov/
 dist/
 build/
+frontend/node_modules/
 *.egg-info/
 .idea/
 .vscode/

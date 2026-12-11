@@ -1,4 +1,5 @@
 import logging
+import os
 from time import perf_counter
 
 from fastapi import FastAPI
@@ -7,6 +8,7 @@ from database.connection import Base, engine
 from database import models
 from api.routes import router
 from api.telephony import router as telephony_router
+from api.chat import router as chat_router
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +24,13 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[],
+    allow_origins=[
+        origin.strip()
+        for origin in os.getenv(
+            "FRONTEND_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
+        ).split(",")
+        if origin.strip()
+    ],
     allow_credentials=False,
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Content-Type", "Authorization"]
@@ -30,6 +38,7 @@ app.add_middleware(
 
 app.include_router(router)
 app.include_router(telephony_router)
+app.include_router(chat_router)
 
 
 @app.middleware("http")
