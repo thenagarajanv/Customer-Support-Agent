@@ -4,7 +4,12 @@ from database.connection import DATABASE_URL, SessionLocal
 from langgraph.types import interrupt
 from database.models import Orders, Payment, SupportTicket
 from langchain_core.tools import tool
-from knowledge_base.rag import create_vector_store, get_vector_store, search_documents
+from knowledge_base.rag import (
+    KNOWLEDGE_BASE_ID,
+    create_vector_store,
+    get_vector_store,
+    search_documents,
+)
 
 @tool
 def check_order_status(order_id: int):
@@ -85,7 +90,7 @@ def search_knowledge_base(query: str):
     try:
         results = search_documents(query)
     except Exception:
-        if "sqlite" in DATABASE_URL:
+        if KNOWLEDGE_BASE_ID or "sqlite" in DATABASE_URL:
             raise
         vector_store = get_vector_store()
         if vector_store._collection.count() == 0:

@@ -6,6 +6,7 @@ from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_aws import BedrockEmbeddings
 from langchain_chroma import Chroma
+import boto3
 
 BASE_DIR = Path(__file__).resolve().parent
 CHROMA_DIR = BASE_DIR.parent / "chroma_db"
@@ -15,6 +16,14 @@ embeddings = BedrockEmbeddings(
     model_id=os.getenv("BEDROCK_EMBEDDING_MODEL_ID", "amazon.titan-embed-text-v2:0"),
     region_name=os.getenv("AWS_REGION", os.getenv("AWS_DEFAULT_REGION", "us-east-1")),
 )
+KNOWLEDGE_BASE_ID = os.getenv("BEDROCK_KNOWLEDGE_BASE_ID", "").strip()
+
+
+def _bedrock_knowledge_base_client():
+    return boto3.client(
+        "bedrock-agent-runtime",
+        region_name=os.getenv("AWS_REGION", os.getenv("AWS_DEFAULT_REGION", "us-east-1")),
+    )
 
 def load_documents():
 
@@ -76,6 +85,26 @@ def get_vector_store():
     )
 
 def search_documents(query: str):
+    if KNOWLEDGE_BASE_ID:
+        response = _bedrock_knowledge_base_client().retrieve(
+            knowledgeBaseId=KNOWLEDGE_BASE_ID,
+            retrievalQuery={"text": query},
+            retrievalConfiguration={
+                "vectorSearchConfiguration": {"numberOfResults": 3}
+            },
+        )
+        return [
+            Document(
+                page_content=item.get("content", {}).get("text", ""),
+                metadata={
+                    **item.get("metadata", {}),
+                    "source": item.get("location", {}).get("s3Location", {}).get("uri", "Bedrock Knowledge Base"),
+                },
+            )
+            for item in response.get("retrievalResults", [])
+            if item.get("content", {}).get("text")
+        ]
+
     vector_store = get_vector_store()
     results = vector_store.similarity_search(
         query,

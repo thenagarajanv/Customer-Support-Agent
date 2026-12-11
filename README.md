@@ -68,7 +68,7 @@ aws sso login --profile my-profile
 $env:AWS_PROFILE = "my-profile"
 ```
 
-Set `AWS_PROFILE` in your shell when using a named profile. `AWS_REGION`, `BEDROCK_CHAT_MODEL_ID`, and `BEDROCK_EMBEDDING_MODEL_ID` can be changed in `.env`; make sure the selected models are available in that region and enabled for your account. Keep `.env` local; `.env.example` contains placeholders only. The first policy-search query builds the Chroma collection and calls the Bedrock embedding model.
+Set `AWS_PROFILE` in your shell when using a named profile. `AWS_REGION`, `BEDROCK_CHAT_MODEL_ID`, and `BEDROCK_EMBEDDING_MODEL_ID` can be changed in `.env`; make sure the selected models are available in that region and enabled for your account. Set `BEDROCK_KNOWLEDGE_BASE_ID` to an existing Bedrock Knowledge Base ID to retrieve policies from that AWS Knowledge Base. The caller also needs `bedrock:Retrieve` permission for it. Keep `.env` local; `.env.example` contains placeholders only.
 
 ## Run the API
 
@@ -100,13 +100,13 @@ This connects phone calls to the configured ElevenLabs agent; the agent's knowle
 
 ## Prepare policy search
 
-The first knowledge-base query builds the local vector collection from the Markdown files under `knowledge_base/`. AWS credentials and access to the configured Bedrock embedding model must be available. The generated `chroma_db/` directory is local state and is ignored by Git. If changing embedding models after building the collection, remove `chroma_db/` and rebuild it so all vectors use the same embedding dimensions and model.
+Policy search uses the AWS Knowledge Base configured by `BEDROCK_KNOWLEDGE_BASE_ID` when the ID is set. Otherwise, the first query builds a local Chroma collection from the Markdown files under `knowledge_base/`, using the Bedrock embedding model. AWS credentials must be available in either mode; Knowledge Base mode also requires `bedrock:Retrieve` permission. The local `chroma_db/` directory is ignored by Git. If changing embedding models after building the local collection, remove `chroma_db/` and rebuild it so all vectors use the same embedding dimensions and model.
 
 ## Connect an MCP client (including a Bedrock-backed client)
 
 This project includes an MCP server that exposes order, payment, ticket, and policy lookup tools, plus approval-gated ticket creation. It runs separately from FastAPI over local standard input and output.
 
-The MCP server provides tools; it is not the conversational model host. To use Amazon Bedrock with these tools, configure your MCP client/host to use a Bedrock chat model and register this server as an MCP tool server. The client chooses when to call the tools. The policy-search tool also uses the Bedrock embedding model configured in `.env`. AWS credentials and Bedrock model access must be available to the server process. This integration does not use ElevenLabs or Twilio.
+The MCP server provides tools; it is not the conversational model host. To use Amazon Bedrock with these tools, configure your MCP client/host to use a Bedrock chat model and register this server as an MCP tool server. The client chooses when to call the tools. The policy-search tool uses the configured Bedrock Knowledge Base when `BEDROCK_KNOWLEDGE_BASE_ID` is set; otherwise, it uses the local Chroma collection and Bedrock embeddings. AWS credentials and the required Bedrock access must be available to the server process. This integration does not use ElevenLabs or Twilio.
 
 Install dependencies and start the server from this directory:
 

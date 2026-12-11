@@ -16,7 +16,7 @@ The language model is bound to a limited set of typed tools. LangGraph stores th
 
 ## Retrieval augmented generation
 
-Policy files are loaded as documents, split into overlapping chunks, embedded by Amazon Bedrock, and stored in Chroma. A customer question is embedded and matched against nearby chunks. Retrieved passages give the model policy context; they are separate from live order and payment facts, which come from the database tools.
+Policy search uses an Amazon Bedrock Knowledge Base when `BEDROCK_KNOWLEDGE_BASE_ID` is configured. Without that ID, policy files are loaded as documents, split into overlapping chunks, embedded by Amazon Bedrock, and stored in local Chroma. Retrieved passages give the model policy context; they are separate from live order and payment facts, which come from the database tools.
 
 ## Human approval for writes
 
