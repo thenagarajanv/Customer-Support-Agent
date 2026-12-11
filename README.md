@@ -6,7 +6,7 @@ A local customer support assistant that checks order and payment records, retrie
 
 - Exposes CRUD endpoints for customers, orders, payments, tickets, conversations, and messages.
 - Exposes support lookups and approval-gated ticket creation through a local MCP server.
-- Uses an Ollama-hosted chat model to choose among narrowly scoped support tools.
+- Uses an Amazon Bedrock chat model to choose among narrowly scoped support tools.
 - Looks up order, payment, and existing-ticket data in PostgreSQL.
 - Retrieves excerpts from Markdown policy documents using embeddings and Chroma.
 - Interrupts the agent workflow and waits for a human decision before creating a ticket.
@@ -20,11 +20,11 @@ Customer / API client
         v
 FastAPI routes ----------> SQLAlchemy ----------> PostgreSQL
         |
-        +--> LangGraph agent --> Ollama chat model
+        +--> LangGraph agent --> Amazon Bedrock chat model
                   |                    |
                   |                    +--> tool selection
                   +--> support tools ------> PostgreSQL
-                  +--> policy search ------> Ollama embeddings --> Chroma
+                  +--> policy search ------> Bedrock embeddings --> Chroma
                   +--> approval interrupt --> human decision
 ```
 
@@ -38,7 +38,7 @@ The REST API and the agent are separate entry points. API routes manage applicat
 | Persistence | SQLAlchemy, PostgreSQL, psycopg | ORM models, relationships, foreign keys, sessions, transaction commit and rollback |
 | Agent workflow | LangChain, LangGraph | Tool calling, graph state, conditional routing, tool execution, checkpointing |
 | Agent interoperability | MCP Python SDK | Local stdio tools with user approval for ticket writes |
-| Local inference | Ollama | Locally hosted chat and embedding models |
+| Model inference | Amazon Bedrock, LangChain AWS | Managed chat and embedding models |
 | Knowledge retrieval | Chroma, LangChain text splitters | Document loading, chunking, embeddings, vector similarity search, retrieval augmented generation |
 | Human oversight | LangGraph interrupts | Approval gate around a database write with a resumable workflow |
 | Configuration | python-dotenv, environment variables | External configuration and separation of secrets from source control |
@@ -47,8 +47,8 @@ The REST API and the agent are separate entry points. API routes manage applicat
 
 - Python 3.11 or newer
 - PostgreSQL
-- Ollama
-- The configured chat and embedding models pulled into Ollama
+- An AWS account with Amazon Bedrock model access enabled in your chosen region
+- AWS credentials available through the standard AWS credential chain (such as an IAM Identity Center profile or environment credentials)
 
 ## Setup
 
@@ -61,14 +61,14 @@ python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Edit `.env` with the local PostgreSQL connection string. Create the database named in `DATABASE_URL`, then download the models:
+Edit `.env` with the PostgreSQL connection string and Bedrock settings. Create the database named in `DATABASE_URL`. Configure AWS credentials using your normal AWS CLI or workload identity setup; do not put access keys in `.env`.
 
 ```powershell
-ollama pull qwen2.5:1.5b
-ollama pull nomic-embed-text
+aws sso login --profile my-profile
+$env:AWS_PROFILE = "my-profile"
 ```
 
-`MODEL` and `EMBEDDING_MODEL` can be changed in `.env` to use other compatible Ollama models. Keep `.env` local; `.env.example` contains placeholders only.
+Set `AWS_PROFILE` in your shell when using a named profile. `AWS_REGION`, `BEDROCK_CHAT_MODEL_ID`, and `BEDROCK_EMBEDDING_MODEL_ID` can be changed in `.env`; make sure the selected models are available in that region and enabled for your account. Keep `.env` local; `.env.example` contains placeholders only. The first policy-search query builds the Chroma collection and calls the Bedrock embedding model.
 
 ## Run the API
 
@@ -100,7 +100,7 @@ This connects phone calls to the configured ElevenLabs agent; the agent's knowle
 
 ## Prepare policy search
 
-The first knowledge-base query builds the local vector collection from the Markdown files under `knowledge_base/`. Ollama must be running and the embedding model available. The generated `chroma_db/` directory is local state and is ignored by Git.
+The first knowledge-base query builds the local vector collection from the Markdown files under `knowledge_base/`. AWS credentials and access to the configured Bedrock embedding model must be available. The generated `chroma_db/` directory is local state and is ignored by Git. If changing embedding models after building the collection, remove `chroma_db/` and rebuild it so all vectors use the same embedding dimensions and model.
 
 ## Connect an MCP client
 

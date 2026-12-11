@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
-from langchain_ollama import ChatOllama
+from langchain_aws import ChatBedrockConverse
 from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.graph import MessagesState, StateGraph, START
 from langgraph.prebuilt import ToolNode, tools_condition
@@ -26,8 +26,9 @@ tools = [
     create_support_ticket
 ]
 
-llm = ChatOllama(
-    model=os.getenv("MODEL", "qwen2.5:1.5b"),
+llm = ChatBedrockConverse(
+    model=os.getenv("BEDROCK_CHAT_MODEL_ID", "anthropic.claude-3-5-haiku-20241022-v1:0"),
+    region_name=os.getenv("AWS_REGION", os.getenv("AWS_DEFAULT_REGION", "us-east-1")),
     temperature=0
 )
 

@@ -16,7 +16,7 @@ The language model is bound to a limited set of typed tools. LangGraph stores th
 
 ## Retrieval augmented generation
 
-Policy files are loaded as documents, split into overlapping chunks, embedded by Ollama, and stored in Chroma. A customer question is embedded and matched against nearby chunks. Retrieved passages give the model policy context; they are separate from live order and payment facts, which come from the database tools.
+Policy files are loaded as documents, split into overlapping chunks, embedded by Amazon Bedrock, and stored in Chroma. A customer question is embedded and matched against nearby chunks. Retrieved passages give the model policy context; they are separate from live order and payment facts, which come from the database tools.
 
 ## Human approval for writes
 
@@ -24,7 +24,7 @@ LangGraph's interrupt mechanism pauses the workflow before ticket creation. The 
 
 ## Configuration and local state
 
-Database connection details and model names come from environment variables. The real `.env` file belongs on the developer's machine and is ignored by Git. PostgreSQL stores business records; Chroma stores generated retrieval data; the current LangGraph checkpointer stores state only in process memory.
+Database connection details and Bedrock model settings come from environment variables. AWS credentials use the standard AWS credential chain and should not be stored in `.env`. The real `.env` file belongs on the developer's machine and is ignored by Git. PostgreSQL stores business records; Chroma stores generated retrieval data; the current LangGraph checkpointer stores state only in process memory.
 
 ## Deliberate demo limitations
 

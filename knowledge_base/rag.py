@@ -4,15 +4,16 @@ from dotenv import load_dotenv
 
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_ollama import OllamaEmbeddings
+from langchain_aws import BedrockEmbeddings
 from langchain_chroma import Chroma
 
 BASE_DIR = Path(__file__).resolve().parent
 CHROMA_DIR = BASE_DIR.parent / "chroma_db"
 load_dotenv(BASE_DIR.parent / ".env")
 
-embeddings = OllamaEmbeddings(
-    model=os.getenv("EMBEDDING_MODEL", "nomic-embed-text")
+embeddings = BedrockEmbeddings(
+    model_id=os.getenv("BEDROCK_EMBEDDING_MODEL_ID", "amazon.titan-embed-text-v2:0"),
+    region_name=os.getenv("AWS_REGION", os.getenv("AWS_DEFAULT_REGION", "us-east-1")),
 )
 
 def load_documents():
