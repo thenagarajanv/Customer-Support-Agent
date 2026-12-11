@@ -102,9 +102,11 @@ This connects phone calls to the configured ElevenLabs agent; the agent's knowle
 
 The first knowledge-base query builds the local vector collection from the Markdown files under `knowledge_base/`. AWS credentials and access to the configured Bedrock embedding model must be available. The generated `chroma_db/` directory is local state and is ignored by Git. If changing embedding models after building the collection, remove `chroma_db/` and rebuild it so all vectors use the same embedding dimensions and model.
 
-## Connect an MCP client
+## Connect an MCP client (including a Bedrock-backed client)
 
-The MCP server exposes the customer support order, payment, ticket, and policy lookup tools, plus approval-gated ticket creation. It runs separately from FastAPI over local standard input and output and does not use ElevenLabs or Twilio.
+This project includes an MCP server that exposes order, payment, ticket, and policy lookup tools, plus approval-gated ticket creation. It runs separately from FastAPI over local standard input and output.
+
+The MCP server provides tools; it is not the conversational model host. To use Amazon Bedrock with these tools, configure your MCP client/host to use a Bedrock chat model and register this server as an MCP tool server. The client chooses when to call the tools. The policy-search tool also uses the Bedrock embedding model configured in `.env`. AWS credentials and Bedrock model access must be available to the server process. This integration does not use ElevenLabs or Twilio.
 
 Install dependencies and start the server from this directory:
 
@@ -126,7 +128,7 @@ To connect an MCP client, configure a local stdio server with the absolute path 
 }
 ```
 
-The MCP client must support elicitation to create a ticket. The server displays the customer ID, order ID, and issue for approval, then rechecks order ownership and duplicate open tickets before saving. If the client cannot request user approval, ticket creation fails without writing to the database. The MCP server uses the same `.env`, PostgreSQL database, and policy search setup as the application. Keep this stdio server restricted to trusted local MCP clients because its lookup tools can access customer support records.
+The MCP client must support elicitation to create a ticket. The server displays the customer ID, order ID, and issue for approval, then rechecks order ownership and duplicate open tickets before saving. If the client cannot request user approval, ticket creation fails without writing to the database. The MCP server uses the same `.env`, PostgreSQL database, and Bedrock policy-search setup as the application. Keep this stdio server restricted to trusted local MCP clients because its lookup tools can access customer support records.
 
 ## Run the agent demo
 
