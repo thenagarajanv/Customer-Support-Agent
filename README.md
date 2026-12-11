@@ -84,6 +84,14 @@ The telephony integration keeps the phone number and call control in Twilio. Eac
 
 Set `PUBLIC_BASE_URL` to the HTTPS origin where this API is publicly reachable, without a trailing slash. Set `ELEVENLABS_API_KEY`, `ELEVENLABS_AGENT_ID`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`, and a high-entropy `TELEPHONY_API_KEY` in the deployment secret manager. Do not use the example values in production. Configure the ElevenLabs agent's input and output audio formats to μ-law 8000 Hz for Twilio calls.
 
+To set the ElevenLabs agent's opening greeting from `.env`, run this script from the project directory:
+
+```powershell
+python scripts/update_elevenlabs_greeting.py
+```
+
+It updates the configured agent's first message to “Thank you for calling customer support! How can I help you today?” The script requires `ELEVENLABS_API_KEY` and `ELEVENLABS_AGENT_ID`; it changes the remote ElevenLabs agent configuration when run.
+
 Set the Twilio phone number's inbound Voice webhook to `https://<your-domain>/telephony/twilio/inbound` using HTTP POST. The `TELEPHONY_API_KEY` protects outbound call creation:
 
 ```http
