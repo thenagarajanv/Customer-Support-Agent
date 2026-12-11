@@ -1,0 +1,112 @@
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+from langchain_ollama import ChatOllama
+from langchain_core.messages import HumanMessage, SystemMessage
+from langgraph.graph import MessagesState, StateGraph, START
+from langgraph.prebuilt import ToolNode, tools_condition
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.types import Command
+from langchain_core.runnables import RunnableConfig
+
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+
+from tools.tools import (
+    check_order_status,
+    check_payment_status,
+    check_existing_tickets,
+    create_support_ticket
+)
+
+tools = [
+    check_order_status,
+    check_payment_status,
+    check_existing_tickets,
+    create_support_ticket
+]
+
+llm = ChatOllama(
+    model=os.getenv("MODEL", "qwen2.5:1.5b"),
+    temperature=0
+)
+
+llm_with_tool = llm.bind_tools(tools)
+
+def call_model(state: MessagesState):
+    response = llm_with_tool.invoke(state["messages"])
+    return {
+        "messages": [response]
+    }
+
+builder = StateGraph(MessagesState)
+
+builder.add_node("agent", call_model)
+builder.add_node("tools", ToolNode(tools))
+
+builder.add_edge(START, "agent")
+builder.add_conditional_edges("agent", tools_condition)
+builder.add_edge("tools", "agent")
+
+checkpointer = InMemorySaver()
+
+agent = builder.compile(
+    checkpointer=checkpointer
+)
+
+
+if __name__ == "__main__":
+
+    config: RunnableConfig = {
+        "configurable": {
+            "thread_id": "customer-1"
+        }
+    }   
+
+    customer_message = """
+    My payment was deducted but my order is not confirmed.
+    Please check my order with order ID 1.
+    """
+
+    result = agent.invoke(
+        {
+            "messages": [
+                SystemMessage(
+                    content=(
+                        "You are a customer support assistant. "
+                        "Check order, payment and existing tickets using tools. "
+                        "If the order has a payment/order mismatch and no existing "
+                        "ticket, request support ticket creation using the "
+                        "create_support_ticket tool. Use the customer_id returned "
+                        "by the order tool. Never invent database results. "
+                        "Never claim a ticket was created unless the tool confirms it."
+                    )
+                ),
+                HumanMessage(content=customer_message)
+            ]
+        },
+        config=config
+    )
+
+    if result.get("__interrupt__"):
+
+        print("\nHuman approval required:")
+        print(result["__interrupt__"])
+
+        decision = input(
+            "\nApprove ticket creation? (yes/no): "
+        ).strip().lower()
+
+        approved = decision == "yes"
+
+        result = agent.invoke(
+            Command(
+                resume={
+                    "approved": approved
+                }
+            ),
+            config=config
+        )
+
+    print("\nFinal Customer Response:\n")
+    print(result["messages"][-1].content)
