@@ -104,6 +104,12 @@ Content-Type: application/json
 
 Twilio signatures are checked against the externally configured `PUBLIC_BASE_URL` and the incoming request form. The public URL must match the URL Twilio calls, including any externally visible path prefix. Restrict the outbound endpoint further at the gateway with authentication, per-customer authorization, rate limits, and call consent controls before exposing it to customers. Use a managed secret store and HTTPS in production.
 
+### Latency and concurrent calls
+
+The API logs total HTTP request duration plus separate durations for ElevenLabs call registration, Twilio outbound call creation, and Bedrock chat invocations. Capture application logs in your hosting platform and compare percentiles (especially p95 and p99) under representative traffic. These timings cover this application's work; the caller's speech-to-first-audio turn latency is handled inside ElevenLabs and Twilio and must be measured in their conversation/call analytics as well. No calls-per-second or simultaneous-call capacity has been load-tested yet.
+
+Database pool limits can be tuned with `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_TIMEOUT_SECONDS`, and `DB_CONNECT_TIMEOUT_SECONDS`. Per API worker, the maximum open database connections are approximately `DB_POOL_SIZE + DB_MAX_OVERFLOW`; multiply that by the number of worker processes and keep the total within the database's connection budget. Also check Twilio and ElevenLabs concurrency quotas and the hosting platform's worker/thread limits before increasing call volume. The ElevenLabs SDK timeout is configurable with `ELEVENLABS_API_TIMEOUT_SECONDS` (15 seconds by default), which prevents a stalled call-registration request from occupying a worker for the SDK's much longer default timeout.
+
 This connects phone calls to the configured ElevenLabs agent; the agent's knowledge base, behavior, and tool webhooks must be configured in ElevenLabs to use customer support data. The existing REST API is unauthenticated and the application still creates tables at import time, so the repository as a whole needs additional production hardening before public deployment.
 
 ## Prepare policy search

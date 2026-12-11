@@ -1,4 +1,6 @@
 import os
+import logging
+from time import perf_counter
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -11,6 +13,8 @@ from langgraph.types import Command
 from langchain_core.runnables import RunnableConfig
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+
+logger = logging.getLogger(__name__)
 
 from tools.tools import (
     check_order_status,
@@ -35,7 +39,20 @@ llm = ChatBedrockConverse(
 llm_with_tool = llm.bind_tools(tools)
 
 def call_model(state: MessagesState):
-    response = llm_with_tool.invoke(state["messages"])
+    started_at = perf_counter()
+    try:
+        response = llm_with_tool.invoke(state["messages"])
+    except Exception:
+        logger.exception(
+            "bedrock_chat_failed duration_ms=%.1f",
+            (perf_counter() - started_at) * 1000,
+        )
+        raise
+    logger.info(
+        "bedrock_chat_completed duration_ms=%.1f tool_calls=%d",
+        (perf_counter() - started_at) * 1000,
+        len(getattr(response, "tool_calls", [])),
+    )
     return {
         "messages": [response]
     }

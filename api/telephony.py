@@ -1,6 +1,7 @@
 import hmac
 import logging
 import os
+from time import perf_counter
 from urllib.parse import urljoin
 
 from elevenlabs import ElevenLabs
@@ -53,7 +54,11 @@ def _validate_twilio_request(request: Request, form_data) -> None:
 
 
 def _elevenlabs_client() -> ElevenLabs:
-    return ElevenLabs(api_key=_required_setting("ELEVENLABS_API_KEY"))
+    timeout_seconds = float(os.getenv("ELEVENLABS_API_TIMEOUT_SECONDS", "15"))
+    return ElevenLabs(
+        api_key=_required_setting("ELEVENLABS_API_KEY"),
+        timeout=timeout_seconds,
+    )
 
 
 def _twilio_client() -> Client:
@@ -72,6 +77,7 @@ async def _register_call(request: Request, direction: str) -> Response:
     if not from_number or not to_number:
         raise HTTPException(status_code=400, detail="Twilio call numbers are required")
     agent_id = _required_setting("ELEVENLABS_AGENT_ID")
+    started_at = perf_counter()
     try:
         twiml = await run_in_threadpool(
             _elevenlabs_client().conversational_ai.twilio.register_call,
@@ -87,8 +93,17 @@ async def _register_call(request: Request, direction: str) -> Response:
             },
         )
     except Exception as exc:
-        logger.exception("Unable to register Twilio call with ElevenLabs")
+        logger.exception(
+            "elevenlabs_call_registration_failed direction=%s duration_ms=%.1f",
+            direction,
+            (perf_counter() - started_at) * 1000,
+        )
         raise HTTPException(status_code=502, detail="Voice service is temporarily unavailable") from exc
+    logger.info(
+        "elevenlabs_call_registered direction=%s duration_ms=%.1f",
+        direction,
+        (perf_counter() - started_at) * 1000,
+    )
     return Response(content=str(twiml), media_type="application/xml")
 
 
@@ -115,6 +130,7 @@ def create_outbound_call(
         raise HTTPException(status_code=401, detail="Invalid authorization credentials")
     phone_number = _required_setting("TWILIO_PHONE_NUMBER")
     public_base_url = _required_setting("PUBLIC_BASE_URL").rstrip("/")
+    started_at = perf_counter()
     try:
         call = _twilio_client().calls.create(
             from_=phone_number,
@@ -126,11 +142,23 @@ def create_outbound_call(
             status_callback_event=["initiated", "ringing", "answered", "completed"],
         )
     except TwilioRestException as exc:
-        logger.warning("Twilio rejected outbound call request with status %s", exc.status)
+        logger.warning(
+            "twilio_outbound_call_failed status=%s duration_ms=%.1f",
+            exc.status,
+            (perf_counter() - started_at) * 1000,
+        )
         raise HTTPException(status_code=502, detail="Unable to start support call") from exc
     except Exception as exc:
-        logger.exception("Unable to start outbound support call")
+        logger.exception(
+            "twilio_outbound_call_error duration_ms=%.1f",
+            (perf_counter() - started_at) * 1000,
+        )
         raise HTTPException(status_code=502, detail="Unable to start support call") from exc
+    logger.info(
+        "twilio_outbound_call_started status=%s duration_ms=%.1f",
+        call.status,
+        (perf_counter() - started_at) * 1000,
+    )
     return OutboundCallResponse(call_sid=call.sid, status=call.status)
 
 

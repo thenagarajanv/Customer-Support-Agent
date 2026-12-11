@@ -1,9 +1,14 @@
+import logging
+from time import perf_counter
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from database.connection import Base, engine
 from database import models
 from api.routes import router
 from api.telephony import router as telephony_router
+
+logger = logging.getLogger(__name__)
 
 Base.metadata.create_all(bind=engine)
 
@@ -25,6 +30,24 @@ app.add_middleware(
 
 app.include_router(router)
 app.include_router(telephony_router)
+
+
+@app.middleware("http")
+async def log_request_duration(request, call_next):
+    started_at = perf_counter()
+    status_code = 500
+    try:
+        response = await call_next(request)
+        status_code = response.status_code
+        return response
+    finally:
+        logger.info(
+            "http_request method=%s path=%s status=%s duration_ms=%.1f",
+            request.method,
+            request.url.path,
+            status_code,
+            (perf_counter() - started_at) * 1000,
+        )
 
 
 @app.get("/")
